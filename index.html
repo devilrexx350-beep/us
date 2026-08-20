@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>I'm sorry</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,500;0,600;1,400;1,500&family=Work+Sans:wght@300;400;500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  /* =========================================================
+     EDIT ME — personalize the letter here
+     ========================================================= */
+  /* Also see the CONFIG object near the top of the <script> below
+     for her name and the letter text. Everything else is just
+     styling/animation and shouldn't need to change. */
+
+  :root{
+    --ink:#3a2b38;
+    --paper:#faf4ec;
+    --page-bg:#efe4de;
+
+    /* storm state (loud) */
+    --storm-1:#4b4550;
+    --storm-2:#7c3346;
+    --storm-accent:#b23a4e;
+
+    /* calm state (quiet) */
+    --calm-1:#f6e6e2;
+    --calm-2:#f0d9d4;
+    --calm-accent:#c98a76;
+    --gold:#cf9a44;
+
+    --r: 4px;
+    --mix: 1; /* 1 = full storm, 0 = full calm, set by JS */
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    min-height:100vh;
+    background:var(--page-bg);
+    font-family:'Work Sans', sans-serif;
+    color:var(--ink);
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3{font-family:'Fraunces', serif; margin:0; font-weight:500;}
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.18em;
+    text-transform:uppercase;
+    color:var(--calm-accent);
+    margin:0 0 10px 0;
+  }
+  button{font-family:inherit;}
+  .hidden{display:none !important;}
+  :focus-visible{outline:2px solid var(--gold); outline-offset:3px;}
+
+  /* ---------------- Envelope screen ---------------- */
+  #envelope-screen{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:26px;
+    padding:24px;
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(207,154,68,0.10), transparent 55%),
+      var(--page-bg);
+  }
+  .env-wrap{
+    perspective:1400px;
+    cursor:pointer;
+    border:none;
+    background:none;
+    padding:0;
+  }
+  .envelope{
+    position:relative;
+    width:min(78vw, 320px);
+    height:min(56vw, 210px);
+    transition:transform .5s ease;
+  }
+  .env-wrap:hover .envelope{ transform:translateY(-4px); }
+  .env-body{
+    position:absolute; inset:0;
+    background:linear-gradient(180deg, #f1e5da, #e8d7c8);
+    border-radius:6px;
+    box-shadow:0 18px 40px -14px rgba(58,43,56,0.35);
+  }
+  .env-body::before, .env-body::after{
+    content:"";
+    position:absolute;
+    top:0; width:50%; height:100%;
+    background:linear-gradient(120deg, rgba(58,43,56,0.06), transparent 60%);
+  }
+  .env-flap{
+    position:absolute;
+    top:0; left:0; width:100%; height:56%;
+    background:linear-gradient(155deg, #eddcce, #e2cdb9);
+    clip-path:polygon(0 0, 100% 0, 50% 100%);
+    transform-origin:top center;
+    transition:transform .7s cubic-bezier(.6,0,.3,1);
+    border-radius:6px 6px 0 0;
+    box-shadow:0 2px 6px rgba(58,43,56,0.12);
+    z-index:3;
+  }
+  .env-wrap.open .env-flap{ transform:rotateX(180deg); }
+  .seal{
+    position:absolute;
+    top:52%; left:50%;
+    width:46px; height:46px;
+    background:radial-gradient(circle at 35% 30%, var(--calm-accent), var(--storm-accent));
+    border-radius:50%;
+    transform:translate(-50%,-50%);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Fraunces', serif; font-style:italic; color:#fff8f2;
+    font-size:14px;
+    box-shadow:0 4px 10px rgba(58,43,56,0.3);
+    z-index:4;
+    transition:opacity .3s ease, transform .3s ease;
+  }
+  .env-wrap.open .seal{ opacity:0; transform:translate(-50%,-50%) scale(.6); }
+  .env-letter-peek{
+    position:absolute;
+    left:8%; right:8%; bottom:6%;
+    height:0;
+    background:var(--paper);
+    border-radius:3px 3px 0 0;
+    box-shadow:0 -2px 6px rgba(58,43,56,0.12);
+    transition:height .6s ease .35s, transform .6s ease .35s;
+    z-index:2;
+  }
+  .env-wrap.open .env-letter-peek{ height:86%; transform:translateY(-14px); }
+  .env-caption{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    color:#8a7a72;
+  }
+  .env-title{
+    font-size:15px;
+    color:var(--ink);
+    font-style:italic;
+    font-family:'Fraunces', serif;
+  }
+
+  /* ---------------- Main screen ---------------- */
+  #main-screen{
+    min-height:100vh;
+    position:relative;
+    padding:70px 20px 100px;
+    transition:background 0.2s ease;
+    background:
+      radial-gradient(ellipse at 20% 0%, color-mix(in srgb, var(--storm-2) calc(var(--mix)*35%), transparent), transparent 60%),
+      color-mix(in srgb, var(--storm-1) calc(var(--mix)*100%), var(--calm-1) calc((1 - var(--mix))*100%));
+  }
+
+  .scribbles{ position:fixed; inset:0; pointer-events:none; z-index:0; opacity: calc(0.5 * var(--mix)); transition:opacity .15s linear; }
+  .scribbles path{
+    stroke:var(--storm-accent);
+    stroke-width:2;
+    fill:none;
+    opacity:.55;
+  }
+
+  .stage{
+    position:relative;
+    z-index:1;
+    max-width:560px;
+    margin:0 auto;
+    text-align:center;
+  }
+
+  #headline{
+    font-size:clamp(30px, 7vw, 46px);
+    line-height:1.08;
+    color:color-mix(in srgb, #fff calc(var(--mix)*80%), var(--ink) calc(100% - var(--mix)*80%));
+    transition:color .15s linear;
+    margin-bottom:6px;
+  }
+  #subline{
+    font-family:'Work Sans', sans-serif;
+    font-size:15px;
+    color:color-mix(in srgb, #e9dede calc(var(--mix)*100%), #7a6a63 calc(100% - var(--mix)*100%));
+    margin-bottom:44px;
+    transition:color .15s linear;
+  }
+
+  .slider-wrap{
+    margin:0 auto 8px;
+    max-width:360px;
+  }
+  .slider-labels{
+    display:flex; justify-content:space-between;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; letter-spacing:.1em; text-transform:uppercase;
+    color:color-mix(in srgb, #e9dede calc(var(--mix)*100%), #8a7a72 calc(100% - var(--mix)*100%));
+    margin-bottom:10px;
+    transition:color .15s linear;
+  }
+  input[type=range]{
+    -webkit-appearance:none;
+    width:100%;
+    height:4px;
+    border-radius:3px;
+    background:linear-gradient(90deg, var(--gold), color-mix(in srgb, var(--storm-accent) calc(var(--mix)*100%), var(--calm-accent) calc(100% - var(--mix)*100%)));
+    cursor:pointer;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;
+    width:22px; height:22px; border-radius:50%;
+    background:var(--paper);
+    border:3px solid color-mix(in srgb, var(--storm-accent) calc(var(--mix)*100%), var(--gold) calc(100% - var(--mix)*100%));
+    box-shadow:0 3px 8px rgba(0,0,0,.25);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:22px; height:22px; border-radius:50%;
+    background:var(--paper);
+    border:3px solid color-mix(in srgb, var(--storm-accent) calc(var(--mix)*100%), var(--gold) calc(100% - var(--mix)*100%));
+    box-shadow:0 3px 8px rgba(0,0,0,.25);
+  }
+  .hint{
+    margin-top:14px;
+    font-size:13px;
+    font-style:italic;
+    color:color-mix(in srgb, #e9dede calc(var(--mix)*100%), #8a7a72 calc(100% - var(--mix)*100%));
+    transition:color .15s linear, opacity .3s ease;
+  }
+
+  /* Letter */
+  #letter{
+    margin:56px auto 0;
+    max-width:480px;
+    background:var(--paper);
+    border-radius:var(--r);
+    padding:40px 34px 34px;
+    box-shadow:0 30px 60px -20px rgba(30,15,20,0.45);
+    text-align:left;
+    opacity:0;
+    transform:translateY(24px);
+    transition:opacity .7s ease, transform .7s ease;
+  }
+  #letter.show{ opacity:1; transform:translateY(0); }
+  #letter .to{
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:21px;
+    margin-bottom:18px;
+  }
+  #letter p{
+    font-size:15.5px;
+    line-height:1.75;
+    color:#4a3a40;
+    margin:0 0 14px 0;
+    opacity:0;
+    transform:translateY(8px);
+    transition:opacity .6s ease, transform .6s ease;
+  }
+  #letter.show p{ opacity:1; transform:translateY(0); }
+  #letter .sign{
+    margin-top:22px;
+    font-family:'Fraunces', serif;
+    font-style:italic;
+    font-size:18px;
+    color:var(--storm-accent);
+  }
+
+  #finale-btn{
+    display:block;
+    margin:30px auto 0;
+    padding:13px 26px;
+    border-radius:30px;
+    border:1px solid var(--calm-accent);
+    background:transparent;
+    color:var(--calm-accent);
+    font-size:14px;
+    letter-spacing:.03em;
+    cursor:pointer;
+    transition:background .2s ease, color .2s ease;
+    opacity:0;
+    pointer-events:none;
+  }
+  #letter.show #finale-btn{ opacity:1; pointer-events:auto; transition:opacity .6s ease 1.4s; }
+  #finale-btn:hover{ background:var(--calm-accent); color:#fff8f2; }
+
+  /* Finale */
+  #finale{
+    position:fixed; inset:0;
+    display:flex; align-items:center; justify-content:center;
+    flex-direction:column;
+    gap:18px;
+    background:radial-gradient(ellipse at 50% 30%, var(--calm-2), var(--calm-1));
+    z-index:20;
+    text-align:center;
+    padding:24px;
+  }
+  .heart{
+    width:64px; height:64px;
+    position:relative;
+    animation:beat 1.4s ease-in-out infinite;
+  }
+  .heart::before, .heart::after{
+    content:"";
+    position:absolute; top:0; width:34px; height:52px;
+    background:var(--storm-accent);
+    border-radius:34px 34px 0 0;
+  }
+  .heart::before{ left:32px; transform:rotate(-45deg); transform-origin:0 100%; }
+  .heart::after{ left:-2px; transform:rotate(45deg); transform-origin:100% 100%; }
+  @keyframes beat{ 0%,100%{transform:scale(1);} 25%{transform:scale(1.12);} 40%{transform:scale(1);} }
+  #finale h2{ font-size:clamp(24px,6vw,34px); max-width:460px; }
+  #finale p{ font-family:'Work Sans'; color:#6b5551; max-width:400px; font-size:15px; line-height:1.6; }
+  .petal{
+    position:absolute; top:-20px;
+    border-radius:50% 0 50% 0;
+    background:var(--calm-accent);
+    opacity:.75;
+    animation:fall linear forwards;
+  }
+  @keyframes fall{ to{ transform:translateY(110vh) rotate(300deg); opacity:0; } }
+  .replay{
+    margin-top:10px;
+    background:none; border:none;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px; letter-spacing:.14em; text-transform:uppercase;
+    color:#8a7268;
+    cursor:pointer;
+    text-decoration:underline;
+    text-underline-offset:3px;
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation-duration:0.001ms !important; transition-duration:0.15s !important;}
+  }
+</style>
+</head>
+<body>
+
+<section id="envelope-screen">
+  <button class="env-wrap" id="envWrap" aria-label="Open the letter">
+    <div class="envelope">
+      <div class="env-letter-peek"></div>
+      <div class="env-body"></div>
+      <div class="env-flap"></div>
+      <div class="seal">S</div>
+    </div>
+  </button>
+  <div>
+    <div class="env-caption" style="text-align:center;">for you</div>
+    <div class="env-title" style="text-align:center;">tap the envelope</div>
+  </div>
+</section>
+
+<section id="main-screen" class="hidden">
+  <svg class="scribbles" id="scribbles" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice"></svg>
+
+  <div class="stage">
+    <p class="eyebrow">volume</p>
+    <h1 id="headline">I shouted.</h1>
+    <p id="subline">and I shouldn't have. drag it down.</p>
+
+    <div class="slider-wrap">
+      <div class="slider-labels"><span>loud</span><span>quiet</span></div>
+      <input type="range" id="volume" min="0" max="100" value="100" aria-label="Turn the volume down">
+    </div>
+    <p class="hint" id="hint">keep going&hellip;</p>
+
+    <div id="letter">
+      <div class="to" id="letterTo">Dear ,</div>
+      <div id="letterBody"></div>
+      <div class="sign" id="letterSign"></div>
+      <button id="finale-btn">I mean every word</button>
+    </div>
+  </div>
+</section>
+
+<div id="finale" class="hidden">
+  <div class="heart"></div>
+  <h2 id="finaleLine"></h2>
+  <p id="finaleSub"></p>
+  <button class="replay" id="replayBtn">read it again</button>
+</div>
+
+<script>
+/* =========================================================
+   EDIT ME — personalize the letter
+   ========================================================= */
+const CONFIG = {
+  herName: "BACHA",              // her name
+  letterLines: [
+    "mai bss tumhe samjha rha tha or kuch nhi mera tumpr gussa krne ka koi man nhi tha mai bs tumhe samjha rha tha or kuch nhi mai bs tumhe samjha rha tha kyunki tum apne health ka dhyaan nhi rakh rhe the isiliye i just wanted to say sorry please sad mat ho mere ko acha nhi lagta jab tu sad hoti hai or tu janti hai ye baat ache se ki mujhe accah nhi lagta jab tu sad hoti hai mai bs yahi khena cha rha tha ki tum health ka dhyan rakho that's all i wanted to say or kuch nhi mai bs tumhe samjha rha tha or kuch nhi",
+  ],
+  signature: "— always yours",
+  finaleLine: "I'm sorry.",
+  finaleSub: "Thank you for reading this. I love you so much bacha💋💋❤️❤️, and I'm going to do better."
+};
+
+document.getElementById('letterTo').textContent = 'Dear ' + CONFIG.herName + ',';
+document.getElementById('letterBody').innerHTML = CONFIG.letterLines.map(l => `<p>${l}</p>`).join('');
+document.getElementById('letterSign').textContent = CONFIG.signature;
+document.getElementById('finaleLine').textContent = CONFIG.finaleLine;
+document.getElementById('finaleSub').textContent = CONFIG.finaleSub;
+
+/* ---------- envelope open ---------- */
+const envWrap = document.getElementById('envWrap');
+const envelopeScreen = document.getElementById('envelope-screen');
+const mainScreen = document.getElementById('main-screen');
+
+function openEnvelope(){
+  envWrap.classList.add('open');
+  envWrap.disabled = true;
+  setTimeout(() => {
+    envelopeScreen.style.transition = 'opacity .5s ease';
+    envelopeScreen.style.opacity = '0';
+    setTimeout(() => {
+      envelopeScreen.classList.add('hidden');
+      mainScreen.classList.remove('hidden');
+      buildScribbles();
+    }, 480);
+  }, 950);
+}
+envWrap.addEventListener('click', openEnvelope);
+envWrap.addEventListener('keydown', e => { if(e.key==='Enter' || e.key===' ') { e.preventDefault(); openEnvelope(); } });
+
+/* ---------- jagged storm scribbles ---------- */
+function buildScribbles(){
+  const svg = document.getElementById('scribbles');
+  let out = '';
+  for(let i=0;i<7;i++){
+    const y = 60 + i*100 + Math.random()*40;
+    let d = `M -20 ${y}`;
+    for(let x=0;x<=420;x+=40){
+      const jag = (Math.random()-0.5)*70;
+      d += ` L ${x} ${y+jag}`;
+    }
+    out += `<path d="${d}" style="animation:shake ${1.4+Math.random()}s ease-in-out infinite"></path>`;
+  }
+  svg.innerHTML = out;
+  const style = document.createElement('style');
+  style.textContent = `@keyframes shake{0%,100%{transform:translateX(0)}50%{transform:translateX(${4+Math.random()*4}px)}}`;
+  document.head.appendChild(style);
+}
+
+/* ---------- volume slider drives storm -> calm ---------- */
+const slider = document.getElementById('volume');
+const root = document.documentElement;
+const headline = document.getElementById('headline');
+const subline = document.getElementById('subline');
+const hint = document.getElementById('hint');
+const letter = document.getElementById('letter');
+const mainSection = document.getElementById('main-screen');
+
+const hintsByLevel = [
+  [100, 70, "keep going&hellip;"],
+  [70, 35, "almost there&hellip;"],
+  [35, 8, "a little more."],
+  [8, -1, ""]
+];
+
+function updateFromValue(v){
+  const mix = v/100; // 1 = loud, 0 = quiet
+  root.style.setProperty('--mix', mix.toFixed(3));
+
+  if(v > 60){
+    headline.textContent = "I shouted.";
+    subline.textContent = "and I shouldn't have. drag it down.";
+  } else if(v > 20){
+    headline.textContent = "I'm sorry.";
+    subline.textContent = "keep going.";
+  } else {
+    headline.textContent = "I'm listening now.";
+    subline.textContent = "";
+  }
+
+  mainSection.style.setProperty('--shake', mix.toString());
+
+  for(const [hi, lo, text] of hintsByLevel){
+    if(v <= hi && v > lo){ hint.innerHTML = text; break; }
+  }
+
+  if(v <= 3){
+    hint.style.opacity = '0';
+    letter.classList.add('show');
+    letter.setAttribute('aria-hidden','false');
+  } else {
+    hint.style.opacity = '1';
+    letter.classList.remove('show');
+  }
+}
+updateFromValue(100);
+slider.addEventListener('input', e => updateFromValue(Number(e.target.value)));
+
+/* ---------- finale ---------- */
+const finale = document.getElementById('finale');
+document.getElementById('finale-btn').addEventListener('click', () => {
+  finale.classList.remove('hidden');
+  spawnPetals();
+});
+document.getElementById('replayBtn').addEventListener('click', () => {
+  finale.classList.add('hidden');
+  finale.querySelectorAll('.petal').forEach(p => p.remove());
+  slider.value = 100;
+  updateFromValue(100);
+  window.scrollTo({top:0, behavior:'smooth'});
+});
+
+function spawnPetals(){
+  for(let i=0;i<26;i++){
+    const p = document.createElement('div');
+    p.className = 'petal';
+    const size = 6 + Math.random()*8;
+    p.style.width = size+'px';
+    p.style.height = size+'px';
+    p.style.left = Math.random()*100 + 'vw';
+    p.style.animationDuration = (3+Math.random()*3)+'s';
+    p.style.animationDelay = (Math.random()*1.5)+'s';
+    finale.appendChild(p);
+  }
+}
+</script>
+</body>
+</html>
